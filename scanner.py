@@ -2,41 +2,64 @@ import socket
 import sys
 import json
 from datetime import datetime
+from concurrent.futures import ThreadPoolExecutor
 
-def scan_ports(target, port):
+def grab_banner(target, port):
     try:
         s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        s.settimeout(1)
+        s.settimeout(2)
         result = s.connect_ex((target, port))
+        
         if result == 0:
+            if port in [80, 8080]:
+                s.send(b"HEAD / HTTP/1.1\r\nHost: " + target.encode() + b"\r\n\r\n")
+            elif port == 443:
+                try:
+                    import ssl
+                    context = ssl.create_default_context()
+                    s = context.wrap_socket(s, server_hostname=target)
+                    s.send(b"HEAD / HTTP/1.1\r\nHost: " + target.encode() + b"\r\n\r\n")
+                except:
+                    pass
+            
+            banner = s.recv(1024).decode('utf-8', errors='ignore').strip()
             s.close()
-            return True
+            
+            if banner:
+                first_line = banner.split('\n')[0]
+                for line in banner.split('\n'):
+                    if "Server:" in line:
+                        return f"OPEN ({line.strip()})"
+                return f"OPEN ({first_line})"
+            return "OPEN (No banner responses captured)"
         s.close()
-        return False
-    except Exception as e:
-        print(f"Error: {e}")
-        sys.exit()
+        return "CLOSED"
+    except Exception:
+        return "FILTERED/TIMEOUT"
 
 def main():
     target = input("Enter Target IP/Domain: ")
-    print(f"Scanning target: {target} at {datetime.now()}")
+    print(f"Initiating Multi-Threaded Scan on: {target} at {datetime.now()}")
 
     common_ports = [22, 80, 443, 8080]
     scan_results = {}
 
-    for port in common_ports:
-        if scan_ports(target, port):
-            print(f"[+] Port {port} is open")
-            scan_results[f"port_{port}"] = "OPEN"
-        else:
-            print(f"[-] Port {port} is closed")
-            scan_results[f"port_{port}"] = "CLOSED"
+    def worker(port):
+        status = grab_banner(target, port)
+        return port, status
 
-    filename = f"{target}_report.json"
+    with ThreadPoolExecutor(max_workers=10) as executor:
+        results = executor.map(worker, common_ports)
+
+    for port, status in results:
+        print(f"[*] Port {port}: {status}")
+        scan_results[f"port_{port}"] = status
+
+    filename = f"{target}_v3_report.json"
     with open(filename, "w") as json_file:
         json.dump(scan_results, json_file, indent=4)
 
-    print(f"\n[!] Scan complete. Report saved as: {filename}")
+    print(f"\n[!] Scan complete. Multi-threaded report saved: {filename}")
 
 if __name__ == "__main__":
     main()
