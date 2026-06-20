@@ -1,20 +1,20 @@
-# CloudRecon - Automated Infrastructure Scanner
+# CloudRecon - Asynchronous Multi-Threaded Infrastructure Scanner
 
-A lightweight, high-performance Python automation script designed for network reconnaissance and asset auditing. This tool checks for exposed network ports on a given target domain or IP and generates structured JSON audit logs.
+A high-performance network reconnaissance and service fingerprinting automation tool built from scratch using Python's native socket layer primitives. This utility leverages asynchronous parallel execution to audit infrastructure environments and isolate exposed service signatures with automated structural JSON reporting.
 
-## Technical Architecture
+## Core Technical Architecture
 
-This tool operates at the Transport Layer of the OSI Model, leveraging OS kernel-level network sockets to establish connection handshakes.
+The architecture eliminates synchronous blocking latency and implements real-time application-level fingerprinting.
 
-1. **Socket Initialization:** Uses `socket.AF_INET` for IPv4 routing and `socket.SOCK_STREAM` to enforce connection-oriented TCP integrity.
-2. **TCP 3-Way Handshake:** Utilizing `s.connect_ex()`, the script attempts a standard connection sequence (`SYN` execution). A return code of `0` indicates a successful handshake (Port is **OPEN**), while any non-zero code indicates a closed or filtered port.
-3. **Automated Logging:** The script compiles the real-time runtime results into a key-value dictionary and exports them dynamically as a structured JSON report.
+1. **Asynchronous Thread Pool Engine:** Utilizes a `ThreadPoolExecutor` context to spawn concurrent worker threads. This shifts the scanning lifecycle from a linear sequential pipeline to parallel execution, executing multi-port handshakes simultaneously.
+2. **TCP Three-Way Handshake Auditing:** Interfaces directly with the Transport Layer using `socket.AF_INET` (IPv4) and `socket.SOCK_STREAM` (TCP). It captures raw OS-level return integer codes via `s.connect_ex()` to determine endpoint availability without kernel resource leaks.
+3. **Active Application Fingerprinting (Banner Grabbing):** Once a connection evaluates successfully (Return Code `0`), the execution pipeline injects active network probes (e.g., raw HTTP `HEAD` buffers) and binds to socket read operations (`s.recv(1024)`) to capture and parse underlying software banners (e.g., Nginx, Apache, GWS).
+4. **SSL/TLS Secure Context Wrapping:** Features native `ssl` integration to wrap active raw sockets, enabling secure protocol negotiation to extract signatures from encrypted endpoints like HTTPS (Port 443).
 
 ## Project Structure
 
 ```text
 CloudRecon/
-├── scanner.py          # Core network mapping automation script
-├── README.md           # Documentation and technical workflow
-├── requirements.txt    # Standard library declaration notes
-└── .gitignore          # File tracking exclusion rules
+├── scanner.py          # Asynchronous multi-threaded fingerprinting engine
+├── README.md           # Technical documentation and architecture schema
+└── .gitignore          # Version control untracked file configurations
